@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>RutaGAD</title>
+<style>
+  :root { color-scheme: light dark }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: light-dark(#f8fbf2, #12150f); color: light-dark(#1a1d17, #e3e6dc); font: 16px/1.5 system-ui, sans-serif }
+  main { max-width: 22rem; padding: 2rem; text-align: center }
+  h1 { margin: 0 0 .25rem; font-size: 1.75rem; color: light-dark(#2f6530, #9bd596) }
+  p { margin: .5rem 0 }
+  a { color: inherit; display: inline-block; padding: .75rem }
+  .aro { width: 2.25rem; height: 2.25rem; margin: 1.5rem auto; border: 4px solid light-dark(#cfdcc8, #3a4435); border-top-color: light-dark(#3a6b3a, #9bd596); border-radius: 50%; animation: g 1s linear infinite }
+  @keyframes g { to { transform: rotate(1turn) } }
+  @media (prefers-reduced-motion: reduce) { .aro { animation-duration: 4s } }
+</style>
+<main>
+  <h1>RutaGAD</h1>
+  <p>Gestión y Control Vehicular</p>
+  <div class="aro" aria-hidden="true"></div>
+  <p id="t" role="status">Abriendo el sistema…</p>
+  <p id="m" hidden><a id="a">Abrir de todas formas</a></p>
+  <noscript>Active JavaScript para abrir el sistema.</noscript>
+</main>
+<script>
+  // Página fija: busca la dirección del momento (enlace.json, que publica la PC al encender) y lleva allí.
+  const REPO = 'EriicK-R/EriicK-R.github.io', t = document.getElementById('t');
+  const valida = (u) => /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(u || '') ? u : null;
+  const plazo = (ms) => ({ signal: AbortSignal.timeout(ms), cache: 'no-store' });
+  const dePagina = () => fetch('enlace.json?' + Date.now(), plazo(8000)).then((r) => r.json()).then((j) => valida(j.url)).catch(() => null);
+  // Recién encendida la PC, la página tarda cerca de un minuto en actualizarse; la API de GitHub ya tiene la nueva.
+  const deApi = () => fetch(`https://api.github.com/repos/${REPO}/contents/rutagad/enlace.json`, { ...plazo(8000), headers: { Accept: 'application/vnd.github.raw+json' } }).then((r) => r.json()).then((j) => valida(j.url)).catch(() => null);
+  // Se comprueba con el ícono: con la PC apagada Cloudflare contesta una página de error, que como imagen no carga.
+  const responde = (u) => new Promise((ok) => {
+    const i = new Image(), t = setTimeout(() => ok(false), 8000);
+    i.onload = () => { clearTimeout(t); ok(true); };
+    i.onerror = () => { clearTimeout(t); ok(false); };
+    i.src = u + '/favicon.png?' + Date.now();
+  });
+  // Si un bloqueador impide comprobar la dirección, queda el botón para abrirla a mano.
+  const ofrecer = (u) => { if (u) { document.getElementById('a').href = u + '/' + location.search + location.hash; document.getElementById('m').hidden = false; } };
+  let ultimaApi = 0;
+  async function intentar() {
+    let u = await dePagina();
+    if (!u || !(await responde(u))) {
+      ofrecer(u);
+      u = null;
+      if (Date.now() - ultimaApi > 90000) { ultimaApi = Date.now(); u = await deApi(); if (u && !(await responde(u))) { ofrecer(u); u = null; } }
+    }
+    if (u) return location.replace(u + '/' + location.search + location.hash);
+    t.textContent = 'El sistema está apagado o se está encendiendo. Esta página lo abrirá sola cuando esté listo.';
+    setTimeout(intentar, 10000);
+  }
+  intentar();
+</script>
+</html>
